@@ -33,6 +33,12 @@ const nextConfig = {
         destination: 'https://app.taxproexchange.com/:path*',
         permanent: true,
       },
+      // AI Tax Pro section removed — send old links to the series hub article
+      {
+        source: '/ai-tax-pro/:path*',
+        destination: '/insights/ai-tax-pro-hub',
+        permanent: true,
+      },
       // Force non-www to www (301 redirect)
       {
         source: '/:path*',

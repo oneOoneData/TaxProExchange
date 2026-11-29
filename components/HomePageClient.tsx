@@ -118,7 +118,6 @@ export default function HomePageClient({ faqs }: HomePageClientProps) {
             </div>
             
             <a href="/insights" className="hover:text-slate-900">Insights</a>
-            <a href="/ai-tax-pro" className="hover:text-slate-900">AI Tax Pro</a>
             {FEATURE_PUBLIC_MCP && (
               <a href="/connect-ai" className="hover:text-slate-900">Connect AI</a>
             )}

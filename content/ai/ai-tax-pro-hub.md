@@ -46,13 +46,8 @@ Agents that stitch it all together so routine work runs itself — intake to ema
 
 ## Where to start
 
-Grab both free lead magnets before you dive into the series:
-
-1. **[IRS Notice Response Assistant](/ai-tax-pro/irs-notice-assistant)** — A ready-to-use AI system prompt and skill template. Drop it into any AI tool and respond to IRS notices in minutes.
-2. **[AI Data-Security Cheat Sheet](/ai-tax-pro/security-cheat-sheet)** — Ten questions to vet any AI tool against §7216 and your WISP before client data gets anywhere near it.
-
-Then pick one system that costs you the most hours right now and start there. Build the foundation, add one system at a time, and within a season you're doing the same volume in far fewer hours — or far more volume in the same ones. That's the whole promise.
+Pick the one system that costs you the most hours right now and start there. Build the foundation, add one system at a time, and within a season you're doing the same volume in far fewer hours — or far more volume in the same ones. That's the whole promise.
 
 ---
 
-> **Start free.** Grab the *IRS Notice Response Assistant* and the *AI Data-Security Cheat Sheet*, then build your full AI practice one system at a time → **[taxproexchange.com/ai-tax-pro](/ai-tax-pro)**
+> **Find help when you need it.** Build your AI practice one system at a time, and when the workload still outruns you, find verified CPAs, EAs and tax pros on **[TaxProExchange](/search)**.

@@ -125,7 +125,6 @@ export default function AppNavigation() {
               )}
             </div>
             
-            <Link href="/ai-tax-pro" className={isActive('/ai-tax-pro')}>AI Tax Pro</Link>
             <Link href="/insights" className={isActive('/insights')}>Insights</Link>
             {FEATURE_PUBLIC_MCP && (
               <Link href="/connect-ai" className={isActive('/connect-ai')}>Connect AI</Link>

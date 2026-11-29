@@ -160,4 +160,4 @@ The toolkit doesn't have to be expensive. It just has to be intentional.
 
 > **Next in the series:** The AI Front Desk — 24/7 receptionist that never misses a lead. Coming June 8.
 >
-> **Catch up:** [The AI Tax Pro](/insights/ai-tax-pro) — The series hub with the full roadmap, lead magnets, and prompt templates.
+> **Catch up:** [The AI Tax Pro](/insights/ai-tax-pro-hub) — The series hub with the full roadmap.

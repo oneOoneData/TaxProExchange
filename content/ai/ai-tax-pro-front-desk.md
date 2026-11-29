@@ -157,4 +157,4 @@ This is system #3 in the AI Tax Pro series. The toolkit gave you the tools. The 
 
 ---
 
-> **Start free** with the *AI Data-Security Cheat Sheet* and the *IRS Notice Response Assistant* → **[taxproexchange.com/ai-tax-pro](/ai-tax-pro)**
+> **Catch up:** [The AI Tax Pro](/insights/ai-tax-pro-hub) — the series hub with the full roadmap.

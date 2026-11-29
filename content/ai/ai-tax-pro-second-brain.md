@@ -118,4 +118,4 @@ After 10 entries, review the pattern and update your memory file and skills. Thi
 
 ---
 
-> Get the free *IRS Notice Response Assistant* — one real skill you can run today — then build the whole second brain → **[taxproexchange.com/ai-tax-pro](/ai-tax-pro)**
+> **Catch up:** [The AI Tax Pro](/insights/ai-tax-pro-hub) — the series hub with the full roadmap.

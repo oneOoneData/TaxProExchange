@@ -93,4 +93,4 @@ The difference between a practice that's visible and one that's invisible is rar
 
 ---
 
-> **Start free** with the *AI Data-Security Cheat Sheet* and the *IRS Notice Response Assistant*, then build your full AI practice → **[taxproexchange.com/ai-tax-pro](/ai-tax-pro)**
+> **Catch up:** [The AI Tax Pro](/insights/ai-tax-pro-hub) — the series hub with the full roadmap.

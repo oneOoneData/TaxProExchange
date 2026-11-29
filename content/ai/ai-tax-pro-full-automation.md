@@ -114,4 +114,4 @@ This is the advanced tier. Build the foundation first — start with the free as
 
 ---
 
-> This is the advanced tier. Build the foundation first — start with the free lead magnets and your second brain, then automate → **[taxproexchange.com/ai-tax-pro](/ai-tax-pro)**
+> **Catch up:** [The AI Tax Pro](/insights/ai-tax-pro-hub) — the series hub with the full roadmap.
