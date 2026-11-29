@@ -17,8 +17,8 @@ tags:
   - Security
   - Claude Code
   - Firm Tools
-previewImage: /images/solo-firm-client-portal.jpg
-imageAlt: "Architecture of a solo firm's client portal: every request goes through the app; client data lives in one database"
+previewImage: /images/solo-firm-client-portal-hero.jpg
+imageAlt: "Pixel-art solo tax pro relaxing at his desk while an AI robot builds a secure client portal"
 ---
 
 # How a One-Person Tax Firm Built Its Own Client Portal
