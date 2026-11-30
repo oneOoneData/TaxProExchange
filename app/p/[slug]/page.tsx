@@ -161,9 +161,20 @@ export default async function ProfilePage({ params }: Props) {
     { name: `${p.first_name} ${p.last_name}`, url: `https://www.taxproexchange.com/p/${slug}` },
   ]);
 
+  // SECURITY: these profile pages are statically generated and served
+  // identically to everyone, including logged-out visitors and crawlers.
+  // Anything placed in the serialized client props is readable in page source.
+  // So when the member keeps their contact details private, never ship their
+  // email / phone / LinkedIn here. Signed-in viewers fetch them on demand from
+  // the authenticated route GET /api/profile/[slug]/contact.
+  const contactIsPublic = p.public_contact === true;
+
   // Transform profile data to match client component expectations
   const profileForClient = {
     ...p,
+    public_email: contactIsPublic ? p.public_email : null,
+    phone: contactIsPublic ? p.phone : null,
+    linkedin_url: contactIsPublic ? p.linkedin_url : null,
     verified: p.visibility_state === 'verified',
     public_contact: p.public_contact || false,
     countries: p.countries || [],
@@ -194,7 +205,9 @@ export default async function ProfilePage({ params }: Props) {
     avatar_url: p.avatar_url,
     headline: p.headline,
     firm_name: p.firm_name,
-    linkedin_url: p.linkedin_url,
+    // Omit LinkedIn from JSON-LD sameAs when contact is private -- the JSON-LD
+    // script is rendered into page source and would otherwise re-expose it.
+    linkedin_url: contactIsPublic ? p.linkedin_url : undefined,
     website_url: p.website_url
   });
 

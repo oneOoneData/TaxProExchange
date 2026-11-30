@@ -116,6 +116,10 @@ export default function ProfilePageClient({ profile }: ProfilePageClientProps) {
   const [isVerifying, setIsVerifying] = useState(false);
   const [userFirm, setUserFirm] = useState<{ name: string; slug: string } | null>(null);
   const [relatedProfiles, setRelatedProfiles] = useState<RelatedProfile[]>([]);
+  // Contact details for private-contact profiles are not shipped in the page
+  // payload (see app/p/[slug]/page.tsx). Signed-in viewers load them here from
+  // the authenticated endpoint.
+  const [contactInfo, setContactInfo] = useState<{ public_email: string | null; phone: string | null; linkedin_url: string | null } | null>(null);
 
   // Helper function to format date as MM/YYYY
   const formatMMYYYY = (dateString: string) => {
@@ -172,6 +176,20 @@ export default function ProfilePageClient({ profile }: ProfilePageClientProps) {
       checkConnectionStatus(profile.id);
     }
   }, [isSignedIn, profile.id, profile.software, profile.specializations, user]);
+
+  // Fetch contact details for signed-in viewers when the profile keeps contact
+  // private (in that case the server omits email/phone/LinkedIn from props).
+  useEffect(() => {
+    if (!isLoaded || !isSignedIn || !user) return;
+    if (profile.public_contact) return; // public contact is already in props
+    if (contactInfo) return;
+    let cancelled = false;
+    fetch(`/api/profile/${profile.slug}/contact`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => { if (data && !cancelled) setContactInfo(data); })
+      .catch((error) => console.error('Error fetching contact info:', error));
+    return () => { cancelled = true; };
+  }, [isLoaded, isSignedIn, user, profile.public_contact, profile.slug, contactInfo]);
 
   // Fetch firm information if user is a firm member
   useEffect(() => {
@@ -873,35 +891,35 @@ export default function ProfilePageClient({ profile }: ProfilePageClientProps) {
 
               {shouldShowContactInfo() ? (
                 <div className="space-y-3">
-                  {profile.public_email && (
+                  {(profile.public_email || contactInfo?.public_email) && (
                     <div className="p-3 rounded-lg bg-slate-50 hover:bg-slate-100 transition-colors">
                       <p className="text-sm text-slate-500 mb-1">Email</p>
                       <a
-                        href={`mailto:${profile.public_email}`}
+                        href={`mailto:${profile.public_email || contactInfo?.public_email}`}
                         className="text-slate-900 hover:text-slate-700 break-all"
                       >
-                        {profile.public_email}
-                      </a>
-                    </div>
-                  )}
-                  
-                  {profile.phone && (
-                    <div className="p-3 rounded-lg bg-slate-50 hover:bg-slate-100 transition-colors">
-                      <p className="text-sm text-slate-500 mb-1">Phone</p>
-                      <a
-                        href={`tel:${profile.phone}`}
-                        className="text-slate-900 hover:text-slate-700"
-                      >
-                        {profile.phone}
+                        {profile.public_email || contactInfo?.public_email}
                       </a>
                     </div>
                   )}
 
-                  {profile.linkedin_url && (
+                  {(profile.phone || contactInfo?.phone) && (
+                    <div className="p-3 rounded-lg bg-slate-50 hover:bg-slate-100 transition-colors">
+                      <p className="text-sm text-slate-500 mb-1">Phone</p>
+                      <a
+                        href={`tel:${profile.phone || contactInfo?.phone}`}
+                        className="text-slate-900 hover:text-slate-700"
+                      >
+                        {profile.phone || contactInfo?.phone}
+                      </a>
+                    </div>
+                  )}
+
+                  {(profile.linkedin_url || contactInfo?.linkedin_url) && (
                     <div className="p-3 rounded-lg bg-slate-50 hover:bg-slate-100 transition-colors">
                       <p className="text-sm text-slate-500 mb-1">LinkedIn</p>
                       <a
-                        href={profile.linkedin_url}
+                        href={profile.linkedin_url || contactInfo?.linkedin_url || '#'}
                         target="_blank"
                         rel="nofollow noopener noreferrer"
                         className="text-slate-900 hover:text-slate-700 flex items-center gap-1"
