@@ -198,20 +198,24 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Only firms can post jobs' }, { status: 403 });
     }
 
-    // Check active firm subscription — only paying customers can post jobs
-    const { data: firmMember } = await supabase
+    // Check active firm subscription — only paying customers can post jobs.
+    // A user can belong to more than one firm (e.g. an abandoned unpaid one), so
+    // look across all memberships rather than using .single(), which errors on >1 row.
+    const { data: firmMemberships } = await supabase
       .from('firm_members')
       .select('firm_id, firms!inner(subscription_status)')
       .eq('profile_id', profile.id)
-      .eq('status', 'active')
-      .single();
+      .eq('status', 'active');
 
-    const subscriptionStatus = (firmMember as any)?.firms?.subscription_status;
-    if (!firmMember || subscriptionStatus !== 'active') {
+    const hasPaidFirm = (firmMemberships || []).some((m: any) =>
+      ['active', 'trialing'].includes(m?.firms?.subscription_status)
+    );
+    if (!hasPaidFirm) {
       return NextResponse.json({
         error: 'An active firm subscription is required to post jobs.',
         code: 'SUBSCRIPTION_REQUIRED',
-        details: 'Upgrade to a firm account at taxproexchange.com/pricing to post jobs and access the full talent pool.'
+        upgradeUrl: '/firm',
+        details: 'Set up your firm account ($30/month) at taxproexchange.com/firm to post jobs and access the full talent pool.'
       }, { status: 403 });
     }
 

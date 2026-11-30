@@ -34,7 +34,26 @@ export default function NewJobPage() {
         } else if (!data.firm_name) {
           setError('Only firms can post jobs. Please add a firm name to your profile.');
         } else {
-          setProfile(data);
+          // Job posting requires a paid firm account. Check up front so users
+          // aren't sent through the whole form only to be blocked on submit.
+          let hasPaidFirm = false;
+          try {
+            const firmsRes = await fetch('/api/firms');
+            if (firmsRes.ok) {
+              const firmsData = await firmsRes.json();
+              hasPaidFirm = (firmsData.firms || []).some((f: any) =>
+                ['active', 'trialing'].includes(f.subscription_status)
+              );
+            }
+          } catch {
+            // If the check fails, let the form load; the API still enforces the gate.
+            hasPaidFirm = true;
+          }
+          if (hasPaidFirm) {
+            setProfile(data);
+          } else {
+            setError('Posting jobs requires a firm account ($30/month). Set up your firm workspace to post jobs, manage your bench, and invite your team.');
+          }
         }
       } else {
         console.log('No profile found, setting error');
@@ -95,6 +114,14 @@ export default function NewJobPage() {
                   className="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-red-600 hover:bg-red-700"
                 >
                   Edit Profile
+                </button>
+              )}
+              {error.includes('firm account') && (
+                <button
+                  onClick={() => router.push('/firm')}
+                  className="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700"
+                >
+                  Set Up Firm Account
                 </button>
               )}
               {error.includes('Profile not found') && (
