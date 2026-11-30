@@ -255,6 +255,20 @@ export async function GET(
       transformedSoftware: profileWithDetails.software
     });
 
+    // SECURITY: do not expose a member's contact details to anonymous callers
+    // when they have kept contact private. Admins and signed-in users still
+    // receive them (mirrors the public profile page's behavior); everyone else
+    // gets the fields nulled out. public_contact === true means the member
+    // chose to make these public, so they stay for everyone.
+    if (!isAdminAccess && !profileWithDetails.public_contact) {
+      const { userId } = await auth();
+      if (!userId) {
+        profileWithDetails.public_email = null;
+        profileWithDetails.phone = null;
+        profileWithDetails.linkedin_url = null;
+      }
+    }
+
     return NextResponse.json(profileWithDetails);
 
   } catch (error) {
