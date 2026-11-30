@@ -279,7 +279,12 @@ export function JobForm({ jobId, initialData }: JobFormProps = {}) {
         const errorData = await response.json();
         console.log('API error:', errorData);
         
-        if (errorData.code === 'PROFILE_NOT_FOUND') {
+        if (errorData.code === 'SUBSCRIPTION_REQUIRED') {
+          setErrors({
+            submit: errorData.error,
+            subscription: errorData.upgradeUrl || '/firm',
+          });
+        } else if (errorData.code === 'PROFILE_NOT_FOUND') {
           setErrors({ 
             submit: `${errorData.error} Please complete your profile setup first.`,
             profileSetup: 'You need to create and verify your profile before posting jobs.'
@@ -638,7 +643,7 @@ export function JobForm({ jobId, initialData }: JobFormProps = {}) {
         <div className="bg-red-50 border border-red-200 rounded-md p-4">
           <h4 className="text-sm font-medium text-red-800 mb-2">Please fix the following errors:</h4>
           <ul className="text-sm text-red-600 space-y-1">
-            {Object.entries(errors).map(([field, message]) => (
+            {Object.entries(errors).filter(([field]) => field !== 'subscription').map(([field, message]) => (
               <li key={field}>• {message}</li>
             ))}
           </ul>
@@ -649,6 +654,19 @@ export function JobForm({ jobId, initialData }: JobFormProps = {}) {
       {errors.submit && (
         <div className="bg-red-50 border border-red-200 rounded-md p-4">
           <p className="text-sm text-red-600">{errors.submit}</p>
+          {errors.subscription && (
+            <div className="mt-3">
+              <p className="text-sm text-red-600 mb-2">
+                Posting jobs is part of the firm account ($30/month). Your draft will need to be re-entered after checkout.
+              </p>
+              <a
+                href={errors.subscription}
+                className="inline-flex items-center px-3 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700"
+              >
+                Set up firm account
+              </a>
+            </div>
+          )}
           {errors.profileSetup && (
             <div className="mt-3">
               <p className="text-sm text-red-600 mb-2">{errors.profileSetup}</p>
