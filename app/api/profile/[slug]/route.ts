@@ -73,9 +73,11 @@ export async function GET(
     
     // Allow admin access if:
     // 1. User is properly verified admin, OR
-    // 2. On localhost with admin=true, OR  
-    // 3. On production with admin=true (for debugging - TODO: remove this in production)
-    const isAdminAccess = isAdmin || (isLocalhost && adminParam === 'true') || (isProduction && adminParam === 'true');
+    // 2. On localhost with admin=true (local debugging only)
+    // SECURITY: production requires a verified admin. The old
+    // "?admin=true on production" bypass let anonymous callers skip the
+    // visibility filters and the private-contact redaction below.
+    const isAdminAccess = isAdmin || (isLocalhost && adminParam === 'true');
 
     console.log('🔍 Admin check details:');
     console.log('  - Request URL:', request.url);
