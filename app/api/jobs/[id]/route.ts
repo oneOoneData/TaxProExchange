@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { supabaseService } from '@/lib/supabaseService';
+import { requireAdmin } from '@/lib/adminAuth';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,8 +13,15 @@ export async function GET(
   try {
     const { id } = await params;
     const { searchParams } = new URL(request.url);
-    const isAdminRequest = searchParams.get('admin') === 'true';
-    
+    // SECURITY: ?admin=true only counts for a verified admin session. Previously
+    // any anonymous caller could append it to skip the firm-profile check and
+    // receive admin_info (including the creator's Clerk user id).
+    let isAdminRequest = false;
+    if (searchParams.get('admin') === 'true') {
+      const adminCheck = await requireAdmin();
+      isAdminRequest = !(adminCheck instanceof NextResponse);
+    }
+
     const supabase = supabaseService();
 
     const { data: job, error } = await supabase
