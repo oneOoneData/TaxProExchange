@@ -66,17 +66,15 @@ export async function GET(
     const userIsAdmin = await verifyAdminStatus();
     const isAdmin = adminParam === 'true' && userIsAdmin;
     
-    // For development and admin debugging, allow admin access with just the URL parameter
-    // This helps with debugging admin functionality on both localhost and production
+    // Local development convenience only: allow admin access with just the URL
+    // parameter on localhost. This is unreachable in production.
     const isLocalhost = request.headers.get('host')?.includes('localhost');
-    const isProduction = request.headers.get('host')?.includes('taxproexchange.com');
-    
-    // Allow admin access if:
-    // 1. User is properly verified admin, OR
-    // 2. On localhost with admin=true (local debugging only)
-    // SECURITY: production requires a verified admin. The old
-    // "?admin=true on production" bypass let anonymous callers skip the
-    // visibility filters and the private-contact redaction below.
+
+    // SECURITY: admin access in production requires a VERIFIED admin session
+    // (isAdmin = adminParam === 'true' && userIsAdmin). A former
+    // `(isProduction && adminParam === 'true')` debug clause granted admin-level
+    // access to any anonymous caller who appended ?admin=true, exposing private
+    // contact details, unverified licenses, and non-listed/unverified profiles.
     const isAdminAccess = isAdmin || (isLocalhost && adminParam === 'true');
 
     console.log('🔍 Admin check details:');
@@ -85,7 +83,6 @@ export async function GET(
     console.log('  - Admin param === "true":', adminParam === 'true');
     console.log('  - User is verified admin:', userIsAdmin);
     console.log('  - Is localhost:', isLocalhost);
-    console.log('  - Is production:', isProduction);
     console.log('  - Final isAdmin:', isAdmin);
     console.log('  - Final isAdminAccess:', isAdminAccess);
 
