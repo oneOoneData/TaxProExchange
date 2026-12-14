@@ -10,6 +10,7 @@ import { headers } from 'next/headers';
 import Stripe from 'stripe';
 import { stripe } from '@/lib/stripe';
 import { supabaseService } from '@/lib/supabaseService';
+import { getInvoiceSubscriptionId, syncFirmFromSubscription } from '@/lib/stripeSync';
 
 const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET || '';
 
@@ -64,7 +65,8 @@ export async function POST(req: NextRequest) {
         break;
       }
 
-      case 'invoice.payment_succeeded': {
+      case 'invoice.payment_succeeded':
+      case 'invoice.paid': {
         const invoice = event.data.object as Stripe.Invoice;
         await handleInvoicePaymentSucceeded(invoice, supabase, event.id);
         break;
@@ -92,6 +94,19 @@ export async function POST(req: NextRequest) {
 }
 
 /**
+ * Fetch the live subscription so out-of-order or replayed events always write
+ * Stripe's current state, not a stale snapshot.
+ */
+async function fetchSubscription(subscriptionId: string): Promise<Stripe.Subscription> {
+  return stripe.subscriptions.retrieve(subscriptionId);
+}
+
+async function logEvent(supabase: any, row: Record<string, unknown>) {
+  const { error } = await supabase.from('firm_subscription_events').insert(row);
+  if (error) console.error('[Stripe Webhook] Error logging subscription event:', error);
+}
+
+/**
  * Handle checkout session completed
  */
 async function handleCheckoutSessionCompleted(
@@ -99,7 +114,7 @@ async function handleCheckoutSessionCompleted(
   supabase: any
 ) {
   const firmId = session.metadata?.firm_id;
-  
+
   if (!firmId) {
     console.error('[Stripe Webhook] No firm_id in checkout session metadata');
     return;
@@ -108,179 +123,121 @@ async function handleCheckoutSessionCompleted(
   const customerId = session.customer as string;
   const subscriptionId = session.subscription as string;
 
-  // Update firm with Stripe customer and subscription IDs
+  // Link the firm to its Stripe customer + subscription first so the sync
+  // below can resolve it even if subscription metadata is missing.
   const { error } = await supabase
     .from('firms')
     .update({
       stripe_customer_id: customerId,
       stripe_subscription_id: subscriptionId,
-      subscription_status: 'active',
-      subscription_started_at: new Date().toISOString(),
     })
     .eq('id', firmId);
 
   if (error) {
-    console.error('[Stripe Webhook] Error updating firm after checkout:', error);
-  } else {
-    console.log('[Stripe Webhook] Firm subscription activated:', firmId);
+    console.error('[Stripe Webhook] Error linking firm after checkout:', error);
+    throw new Error(`Failed to link firm ${firmId}`);
   }
 
-  // Log event
-  await supabase
-    .from('firm_subscription_events')
-    .insert({
-      firm_id: firmId,
-      event_type: 'checkout.completed',
-      stripe_event_id: session.id,
-      new_status: 'active',
-      metadata: { customer_id: customerId, subscription_id: subscriptionId },
-    });
+  let newStatus = 'active';
+  if (subscriptionId) {
+    const subscription = await fetchSubscription(subscriptionId);
+    const result = await syncFirmFromSubscription(subscription, supabase);
+    if (result) newStatus = result.fields.subscription_status;
+  }
+
+  console.log('[Stripe Webhook] Firm subscription activated:', firmId, newStatus);
+
+  await logEvent(supabase, {
+    firm_id: firmId,
+    event_type: 'checkout.completed',
+    stripe_event_id: session.id,
+    new_status: newStatus,
+    metadata: { customer_id: customerId, subscription_id: subscriptionId },
+  });
 }
 
 /**
  * Handle subscription created/updated
  */
 async function handleSubscriptionUpdate(
-  subscription: Stripe.Subscription,
+  eventSubscription: Stripe.Subscription,
   supabase: any,
   eventId: string
 ) {
-  const firmId = subscription.metadata?.firm_id;
-  
-  if (!firmId) {
-    console.error('[Stripe Webhook] No firm_id in subscription metadata');
-    return;
-  }
+  const subscription = await fetchSubscription(eventSubscription.id);
+  const result = await syncFirmFromSubscription(subscription, supabase);
+  if (!result) return;
 
-  // Get current firm status
-  const { data: firm } = await supabase
-    .from('firms')
-    .select('subscription_status')
-    .eq('id', firmId)
-    .single();
+  console.log('[Stripe Webhook] Subscription synced:', result.firmId, subscription.status,
+    'period_end', result.fields.subscription_current_period_end);
 
-  const previousStatus = firm?.subscription_status || 'inactive';
-  
-  const subData: any = subscription;
-  const updateData: any = {
-    subscription_status: subscription.status,
-    stripe_subscription_id: subscription.id,
-    stripe_customer_id: subscription.customer as string,
-  };
-  
-  if (subData.current_period_end) {
-    updateData.subscription_current_period_end = new Date(subData.current_period_end * 1000).toISOString();
-  }
-
-  const { error } = await supabase
-    .from('firms')
-    .update(updateData)
-    .eq('id', firmId);
-
-  if (error) {
-    console.error('[Stripe Webhook] Error updating subscription:', error);
-  } else {
-    console.log('[Stripe Webhook] Subscription updated:', firmId, subscription.status);
-  }
-
-  // Log event
-  await supabase
-    .from('firm_subscription_events')
-    .insert({
-      firm_id: firmId,
-      event_type: 'subscription.updated',
-      stripe_event_id: eventId,
-      previous_status: previousStatus,
-      new_status: subscription.status,
-      metadata: { 
-        subscription_id: subscription.id,
-        current_period_end: subData.current_period_end 
-      },
-    });
+  await logEvent(supabase, {
+    firm_id: result.firmId,
+    event_type: 'subscription.updated',
+    stripe_event_id: eventId,
+    previous_status: result.previousStatus || 'inactive',
+    new_status: subscription.status,
+    metadata: {
+      subscription_id: subscription.id,
+      current_period_end: result.fields.subscription_current_period_end,
+    },
+  });
 }
 
 /**
  * Handle subscription deleted
  */
 async function handleSubscriptionDeleted(
-  subscription: Stripe.Subscription,
+  eventSubscription: Stripe.Subscription,
   supabase: any,
   eventId: string
 ) {
-  const firmId = subscription.metadata?.firm_id;
-  
-  if (!firmId) {
-    console.error('[Stripe Webhook] No firm_id in subscription metadata');
-    return;
-  }
+  // A deleted subscription is still retrievable (status 'canceled').
+  const subscription = await fetchSubscription(eventSubscription.id);
+  const result = await syncFirmFromSubscription(subscription, supabase);
+  if (!result) return;
 
-  const { data: firm } = await supabase
-    .from('firms')
-    .select('subscription_status')
-    .eq('id', firmId)
-    .single();
+  console.log('[Stripe Webhook] Subscription canceled:', result.firmId);
 
-  const previousStatus = firm?.subscription_status || 'active';
-
-  const { error } = await supabase
-    .from('firms')
-    .update({
-      subscription_status: 'canceled',
-    })
-    .eq('id', firmId);
-
-  if (error) {
-    console.error('[Stripe Webhook] Error canceling subscription:', error);
-  } else {
-    console.log('[Stripe Webhook] Subscription canceled:', firmId);
-  }
-
-  // Log event
-  await supabase
-    .from('firm_subscription_events')
-    .insert({
-      firm_id: firmId,
-      event_type: 'subscription.deleted',
-      stripe_event_id: eventId,
-      previous_status: previousStatus,
-      new_status: 'canceled',
-      metadata: { subscription_id: subscription.id },
-    });
+  await logEvent(supabase, {
+    firm_id: result.firmId,
+    event_type: 'subscription.deleted',
+    stripe_event_id: eventId,
+    previous_status: result.previousStatus || 'active',
+    new_status: subscription.status,
+    metadata: { subscription_id: subscription.id },
+  });
 }
 
 /**
- * Handle invoice payment succeeded
+ * Handle invoice paid / payment succeeded — renewals advance the period end.
  */
 async function handleInvoicePaymentSucceeded(
   invoice: Stripe.Invoice,
   supabase: any,
   eventId: string
 ) {
-  const invoiceData: any = invoice;
-  const subscriptionId = invoiceData.subscription as string;
-  
+  const subscriptionId = getInvoiceSubscriptionId(invoice);
   if (!subscriptionId) return;
 
-  // Get subscription to find firm_id
-  const subscription = await stripe.subscriptions.retrieve(subscriptionId);
-  const firmId = subscription.metadata?.firm_id;
+  const subscription = await fetchSubscription(subscriptionId);
+  const result = await syncFirmFromSubscription(subscription, supabase);
+  if (!result) return;
 
-  if (!firmId) return;
+  await logEvent(supabase, {
+    firm_id: result.firmId,
+    event_type: 'payment.succeeded',
+    stripe_event_id: eventId,
+    previous_status: result.previousStatus,
+    new_status: subscription.status,
+    metadata: {
+      invoice_id: invoice.id,
+      amount: invoice.amount_paid,
+      current_period_end: result.fields.subscription_current_period_end,
+    },
+  });
 
-  // Log event
-  await supabase
-    .from('firm_subscription_events')
-    .insert({
-      firm_id: firmId,
-      event_type: 'payment.succeeded',
-      stripe_event_id: eventId,
-      metadata: { 
-        invoice_id: invoice.id,
-        amount: invoice.amount_paid,
-      },
-    });
-
-  console.log('[Stripe Webhook] Payment succeeded for firm:', firmId);
+  console.log('[Stripe Webhook] Payment succeeded for firm:', result.firmId);
 }
 
 /**
@@ -291,39 +248,25 @@ async function handleInvoicePaymentFailed(
   supabase: any,
   eventId: string
 ) {
-  const invoiceData: any = invoice;
-  const subscriptionId = invoiceData.subscription as string;
-  
+  const subscriptionId = getInvoiceSubscriptionId(invoice);
   if (!subscriptionId) return;
 
-  // Get subscription to find firm_id
-  const subscription = await stripe.subscriptions.retrieve(subscriptionId);
-  const firmId = subscription.metadata?.firm_id;
+  // Stripe moves the subscription to past_due itself; mirror whatever it says.
+  const subscription = await fetchSubscription(subscriptionId);
+  const result = await syncFirmFromSubscription(subscription, supabase);
+  if (!result) return;
 
-  if (!firmId) return;
+  await logEvent(supabase, {
+    firm_id: result.firmId,
+    event_type: 'payment.failed',
+    stripe_event_id: eventId,
+    previous_status: result.previousStatus,
+    new_status: subscription.status,
+    metadata: {
+      invoice_id: invoice.id,
+      amount_due: invoice.amount_due,
+    },
+  });
 
-  // Update firm status to past_due
-  await supabase
-    .from('firms')
-    .update({
-      subscription_status: 'past_due',
-    })
-    .eq('id', firmId);
-
-  // Log event
-  await supabase
-    .from('firm_subscription_events')
-    .insert({
-      firm_id: firmId,
-      event_type: 'payment.failed',
-      stripe_event_id: eventId,
-      new_status: 'past_due',
-      metadata: { 
-        invoice_id: invoice.id,
-        amount_due: invoice.amount_due,
-      },
-    });
-
-  console.log('[Stripe Webhook] Payment failed for firm:', firmId);
+  console.log('[Stripe Webhook] Payment failed for firm:', result.firmId, subscription.status);
 }
-
