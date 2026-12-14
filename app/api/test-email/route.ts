@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sendEmail } from '@/lib/email';
+import { requireAdmin } from '@/lib/adminAuth';
 
 export async function POST(request: NextRequest) {
+  // SECURITY: this sends email to any address in the body, so it must never be
+  // callable anonymously (it was an open relay). Used by /admin/send-emails.
+  const adminCheck = await requireAdmin();
+  if (adminCheck instanceof NextResponse) return adminCheck;
+
   try {
     const { to } = await request.json();
 

@@ -33,7 +33,15 @@ export default clerkMiddleware(async (auth, req: NextRequest) => {
   }
 
   // Block debug routes in production
-  if (pathname.startsWith('/api/debug/') && process.env.NODE_ENV === 'production') {
+  // SECURITY: also block test routes. Several had no auth and could send email
+  // to arbitrary addresses, write to the DB, or list users' names and emails.
+  // (/api/test-email is NOT blocked here: the admin send-emails page uses it,
+  // and the route itself requires a verified admin.)
+  const isTestRoute =
+    pathname.startsWith('/api/test/') ||
+    pathname === '/api/test-simple' ||
+    pathname === '/api/test-connections';
+  if ((pathname.startsWith('/api/debug/') || isTestRoute) && process.env.NODE_ENV === 'production') {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
 
