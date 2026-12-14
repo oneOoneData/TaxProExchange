@@ -40,3 +40,4 @@ _(empty. Add items above this line, highest priority first)_
     report trialing (and past_due) separately.
   - Acceptance: with current data, paying = 3, trialing = 1.
   - Shipped: #40 (merged 2026-12-14); verified paying=3, trialing=1 in prod.
+
