@@ -1,4 +1,3 @@
-// gate test - do not merge
 /**
  * Stripe Initialization and Utilities
  */
