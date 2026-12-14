@@ -5,6 +5,9 @@
  * Subscription onto the `firms` columns that mirror it, and resolves which
  * firm a subscription belongs to.
  *
+ * Backfill: `scripts/backfill-stripe-subscriptions.js` re-syncs every firm from
+ * Stripe (dry run by default, `--apply` to write).
+ *
  * API version note (2025-03-31.basil and later, incl. 2025-09-30.clover which
  * lib/stripe.ts pins): `current_period_end` / `current_period_start` were
  * REMOVED from the Subscription object and now live on each subscription item.
