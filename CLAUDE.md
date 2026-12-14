@@ -98,8 +98,10 @@ Call `POST /api/agent/notify` with `{ title, message, url }` — the route handl
 
 ## Database access (psql)
 
+The connection string (with password) lives in `.env.local` as `MCP_DATABASE_URL` — never commit it. This repo is public.
+
 ```
-PGPASSWORD='Scheveningen80!' psql "postgresql://postgres.rzbfkdicrhdharyzfmul@aws-1-us-west-1.pooler.supabase.com:5432/postgres"
+psql "$(grep ^MCP_DATABASE_URL= .env.local | cut -d= -f2-)"
 ```
 
 ## Supabase project
