@@ -31,11 +31,13 @@ Only pause and confirm if an action is **irreversible and high-risk** beyond the
 
 Default branch is `main`. Every change lands through a PR. Vercel deploys `main` to production on merge.
 
-**Branch protection on `main`:**
-- The `Vercel` check must pass.
-- Any PR touching a path in `.github/CODEOWNERS` needs Koen's (@oneOoneData) approval. That covers billing/Stripe, the firm checkout flow, auth, admin, MCP, webhooks, cron, secrets/env/deploy config, dependencies, DB/migrations, CI, blog content and this file.
-- Every other change (UI, copy, metrics, contained fixes) may auto-merge once the check passes.
-- Koen is an admin and can bypass. Interactive Claude Code sessions may merge their own PRs, since Koen authorized that on 2026-12-14.
+**Branch protection on `main`:** a PR is required, and two status checks must pass: `Vercel` and `review-gate`.
+- `review-gate` (`.github/workflows/review-gate.yml`) is *pending* while a PR is gated and waiting for Koen's (@oneOoneData) approval of its current head commit.
+  - Gated means: it touches a path in `.github/CODEOWNERS` (billing/Stripe, the firm checkout flow, auth, admin, MCP, webhooks, cron, secrets/env/deploy config, dependencies, DB/migrations, CI, blog content, this file), adds a new `app/api/` route, or carries the label `gated`/`needs-review`.
+  - The gate rules are always read from `main`, so a PR can't un-gate itself.
+- Ungated changes (UI, copy, metrics, contained fixes) pass at once and may auto-merge.
+- PRs opened from Koen's own account, which includes interactive Claude Code sessions, pass `review-gate`. Koen authorized those sessions to merge their own PRs on 2026-12-14.
+- Note: GitHub's own "require code owner review" doesn't block when 0 approvals are required. `review-gate` does the enforcing; CODEOWNERS only auto-requests Koen's review.
 
 **Autonomy loop** (`.github/workflows/claude-backlog.yml`, Claude Code GitHub Action):
 - Daily at 15:00 UTC, or on a manual "Run workflow", it takes the first unchecked item under "## Open" in `BACKLOG.md` that has no open PR. The branch is `claude/backlog-<id>`.
