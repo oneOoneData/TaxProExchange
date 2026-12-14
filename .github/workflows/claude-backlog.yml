@@ -25,6 +25,7 @@ permissions:
   contents: write
   pull-requests: write
   issues: write
+  statuses: write
   id-token: write
 
 jobs:
@@ -155,8 +156,16 @@ jobs:
           GATE: ${{ steps.task.outputs.gate }}
         run: |
           set -euo pipefail
-          GATED_FILES="$(node .github/scripts/gated-paths.js origin/main)"
+          # Use main's copy of the gate script and CODEOWNERS, never the branch Claude just wrote.
+          git show origin/main:.github/scripts/gated-paths.js > "$RUNNER_TEMP/gated-paths.js"
+          GATED_FILES="$(node "$RUNNER_TEMP/gated-paths.js" origin/main HEAD)"
+          HEAD_SHA="$(git rev-parse HEAD)"
+          set_gate() {
+            gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f state="$1" -f context=review-gate \
+              -f description="$2" -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null
+          }
           if [ "$GATE" = "review" ] || [ -n "$GATED_FILES" ]; then
+            set_gate pending "Gated: waiting for oneOoneData's approval"
             gh label create needs-review --color D93F0B --description "Waiting for Koen" 2>/dev/null || true
             gh pr edit "$URL" --add-label needs-review
             {
@@ -170,6 +179,7 @@ jobs:
             gh pr comment "$URL" --body-file "$RUNNER_TEMP/gate.md"
             echo "status=held for review" >> "$GITHUB_OUTPUT"
           else
+            set_gate success "No gated paths"
             gh pr merge "$URL" --auto --squash
             echo "status=auto-merge enabled" >> "$GITHUB_OUTPUT"
           fi

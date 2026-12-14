@@ -1,23 +1,37 @@
 #!/usr/bin/env node
 /**
- * Print the changed files (vs BASE, default origin/main) that match a path in
- * .github/CODEOWNERS, i.e. files that need Koen's review. Prints nothing if none.
- * Usage: node .github/scripts/gated-paths.js [base-ref]
+ * Print the files changed between BASE and HEAD that need Koen's review. Prints nothing if none.
+ *   node gated-paths.js [base-ref=origin/main] [head-ref=HEAD]
  *
- * Also prints newly added files under app/api/ (new API routes need review).
+ * A file needs review if it matches a pattern in .github/CODEOWNERS, or if it is a newly
+ * added file under app/api/ (new API routes need review, per CLAUDE.md).
+ *
+ * SECURITY: CODEOWNERS is read from BASE (git show), never from the working tree, so a PR
+ * can't un-gate itself by editing CODEOWNERS. Callers must likewise run the BASE copy of
+ * this script (`git show origin/main:.github/scripts/gated-paths.js > /tmp/g.js`).
+ *
  * Supports the subset of CODEOWNERS syntax we use: /exact/path, /dir/ prefixes, * globs.
  */
-const fs = require('fs');
 const { execFileSync } = require('child_process');
 
 const base = process.argv[2] || 'origin/main';
-const changed = execFileSync('git', ['diff', '--name-only', `${base}...HEAD`], { encoding: 'utf8' })
-  .split('\n')
-  .map((s) => s.trim())
-  .filter(Boolean);
+const head = process.argv[3] || 'HEAD';
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
+const lines = (s) => s.split('\n').map((x) => x.trim()).filter(Boolean);
 
-const patterns = fs
-  .readFileSync('.github/CODEOWNERS', 'utf8')
+const changed = lines(git('diff', '--name-only', `${base}...${head}`));
+const added = lines(git('diff', '--name-only', '--diff-filter=A', `${base}...${head}`));
+
+let codeowners = '';
+try {
+  codeowners = git('show', `${base}:.github/CODEOWNERS`);
+} catch {
+  // No CODEOWNERS on base: treat everything as gated rather than nothing.
+  if (changed.length) console.log(changed.join('\n'));
+  process.exit(0);
+}
+
+const patterns = codeowners
   .split(/\r?\n/)
   .map((l) => l.trim())
   .filter((l) => l && !l.startsWith('#'))
@@ -32,11 +46,8 @@ const toRegex = (p) => {
 };
 const regexes = patterns.map(toRegex);
 
-// New API routes also need review (CLAUDE.md), even though existing ones may auto-merge.
-const added = execFileSync('git', ['diff', '--name-only', '--diff-filter=A', `${base}...HEAD`], { encoding: 'utf8' })
-  .split('\n')
-  .map((s) => s.trim())
-  .filter((f) => f.startsWith('app/api/'));
-
-const gated = [...new Set([...changed.filter((f) => regexes.some((r) => r.test(f))), ...added])];
-if (gated.length) console.log(gated.join('\n'));
+const gated = new Set([
+  ...changed.filter((f) => regexes.some((r) => r.test(f))),
+  ...added.filter((f) => f.startsWith('app/api/')),
+]);
+if (gated.size) console.log([...gated].join('\n'));
