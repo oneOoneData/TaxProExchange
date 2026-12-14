@@ -11,7 +11,7 @@ You have full authorization to take any of the following actions without asking 
 - Deploy via Vercel (pushes to `main` auto-deploy)
 - Install npm packages if needed
 
-**Agent mode exception:** When running as an autonomous agent (cron/scheduled task), never push directly to `main`. Always push to a branch named `agent/YYYY-MM-DD-description`, open a GitHub PR, then notify the owner via Pushover before stopping. Wait for merge approval.
+**Agent mode exception:** When running as an autonomous agent (cron/scheduled task or the GitHub autonomy loop), never push directly to `main`. Always work on a branch, open a PR, and notify the owner via Pushover. Whether the PR may merge without Koen is decided by the gate rules in "How this repo ships" below. Gated PRs wait for his review.
 
 Only pause and confirm if an action is **irreversible and high-risk** beyond the scope of this project (e.g. dropping a production table with data, force-pushing over others' commits, sending bulk emails to all users).
 
@@ -26,6 +26,26 @@ Only pause and confirm if an action is **irreversible and high-risk** beyond the
 - Always monitor Vercel deployments after pushing — fix build errors immediately
 - Run migrations via psql (credentials in memory)
 - Commit messages should be descriptive; co-author with Claude
+
+## How this repo ships
+
+Default branch is `main`. Every change lands through a PR. Vercel deploys `main` to production on merge.
+
+**Branch protection on `main`:**
+- The `Vercel` check must pass.
+- Any PR touching a path in `.github/CODEOWNERS` needs Koen's (@oneOoneData) approval. That covers billing/Stripe, the firm checkout flow, auth, admin, MCP, webhooks, cron, secrets/env/deploy config, dependencies, DB/migrations, CI, blog content and this file.
+- Every other change (UI, copy, metrics, contained fixes) may auto-merge once the check passes.
+- Koen is an admin and can bypass. Interactive Claude Code sessions may merge their own PRs, since Koen authorized that on 2026-12-14.
+
+**Autonomy loop** (`.github/workflows/claude-backlog.yml`, Claude Code GitHub Action):
+- Daily at 15:00 UTC, or on a manual "Run workflow", it takes the first unchecked item under "## Open" in `BACKLOG.md` that has no open PR. The branch is `claude/backlog-<id>`.
+- When Koen labels an issue `claude`, it works that issue instead, on branch `claude/issue-<n>`. Add the label `gated` too to force review.
+- Claude implements the task and moves the backlog item to Done. The workflow pushes, opens the PR, then either enables auto-merge (squash) or holds the PR with the `needs-review` label. It holds when the task is `gate: review`, when the PR touches a CODEOWNERS path, or when it adds a new API route.
+- Koen gets a Pushover notification for every run (via `/api/agent/notify`, secret `AGENT_SECRET`).
+- Claude in CI has no DB/Stripe/prod credentials. Migrations, backfills and data fixes are written in the PR and run after merge from a Claude Code session.
+- Auth: repo secret `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) or `ANTHROPIC_API_KEY`.
+
+**To queue work:** add an item to `BACKLOG.md` (format at the top of that file) or open an issue and label it `claude`.
 
 ---
 
@@ -47,7 +67,7 @@ Only pause and confirm if an action is **irreversible and high-risk** beyond the
 
 ### Rules the agent must always follow
 
-1. **Never push to main directly.** Always branch → PR → Pushover notification → wait.
+1. **Never push to main directly.** Always branch → PR → Pushover notification. Gated PRs (see "How this repo ships") wait for Koen; the rest may auto-merge.
 2. **Never send bulk email to all users without a PR review.** Drafts are fine; actually calling sendEmail in a loop requires approval.
 3. **Never drop database tables or columns.**
 4. **Always co-author commits** with `Co-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>`
