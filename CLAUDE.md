@@ -43,9 +43,14 @@ Default branch is `main`. Every change lands through a PR. Vercel deploys `main`
 - Daily at 15:00 UTC, or on a manual "Run workflow", it takes the first unchecked item under "## Open" in `BACKLOG.md` that has no open PR. The branch is `claude/backlog-<id>`.
 - When Koen labels an issue `claude`, it works that issue instead, on branch `claude/issue-<n>`. Add the label `gated` too to force review.
 - Claude implements the task and moves the backlog item to Done. The workflow pushes, opens the PR, then either enables auto-merge (squash) or holds the PR with the `needs-review` label. It holds when the task is `gate: review`, when the PR touches a CODEOWNERS path, or when it adds a new API route.
-- Koen gets a Pushover notification for every run (via `/api/agent/notify`, secret `AGENT_SECRET`).
+- Every run posts a note to the agent inbox (via `/api/agent/notify`, secret `AGENT_SECRET`).
 - Claude in CI has no DB/Stripe/prod credentials. Migrations, backfills and data fixes are written in the PR and run after merge from a Claude Code session.
 - Auth: repo secret `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) or `ANTHROPIC_API_KEY`.
+
+**Agent inbox (how Koen hears from agents):** Koen doesn't use push notifications. `POST /api/agent/notify` stores every note in the `agent_notifications` table (Pushover only if `PUSHOVER_*` env is ever set).
+- In Koen's local Claude Code, a SessionStart hook (`.claude/settings.local.json`) runs `scripts/agent-inbox.js`, which injects the unread notes and the open `needs-review` PRs into the session.
+- At the start of a session, summarize those for Koen first, then run `node scripts/agent-inbox.js --mark-read`.
+- `node scripts/agent-inbox.js --list` shows the inbox at any time.
 
 **To queue work:** add an item to `BACKLOG.md` (format at the top of that file) or open an issue and label it `claude`.
 
@@ -73,7 +78,7 @@ Default branch is `main`. Every change lands through a PR. Vercel deploys `main`
 2. **Never send bulk email to all users without a PR review.** Drafts are fine; actually calling sendEmail in a loop requires approval.
 3. **Never drop database tables or columns.**
 4. **Always co-author commits** with `Co-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>`
-5. **Always notify via Pushover** at the end of every agent run with a summary of what was done or proposed.
+5. **Always notify** (`POST /api/agent/notify`, which writes to the agent inbox) at the end of every agent run with a summary of what was done or proposed.
 6. **Facebook posts:** post immediately without approval (low risk). Blog articles: require PR approval before publishing.
 
 ### What the agent can do without approval
@@ -85,7 +90,7 @@ Default branch is `main`. Every change lands through a PR. Vercel deploys `main`
 - Fix TypeScript/ESLint build errors
 - Update copy, text, UI tweaks
 
-### What always requires phone approval (PR + Pushover)
+### What always requires Koen's approval (gated PR + inbox note)
 
 - New features or meaningful UI changes
 - Bulk email sends (>10 recipients)

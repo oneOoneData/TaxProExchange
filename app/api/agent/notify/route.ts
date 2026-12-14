@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { supabaseService } from '@/lib/supabaseService';
 
-// Sends a Pushover notification to the owner's phone.
-// Used by the autonomous agent to request approval or report status.
+// Records an agent notification in the agent_notifications inbox (read by Koen's
+// Claude Code sessions via scripts/agent-inbox.js), and also sends a Pushover push
+// if PUSHOVER_* env vars are ever configured.
+// Used by the autonomous agents to request approval or report status.
 // Protected by AGENT_SECRET env var.
 export async function POST(request: NextRequest) {
   const secret = request.headers.get('x-agent-secret');
@@ -10,19 +13,25 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const { title, message, url } = await request.json();
+  const { title, message, url, source } = await request.json();
 
   if (!title || !message) {
     return NextResponse.json({ error: 'title and message required' }, { status: 400 });
+  }
+
+  const { error: inboxError } = await supabaseService()
+    .from('agent_notifications')
+    .insert({ title, message, url: url || null, source: source || null });
+  if (inboxError) {
+    console.error('[Agent notify] Failed to store in inbox:', inboxError);
+    return NextResponse.json({ error: 'Failed to store notification' }, { status: 500 });
   }
 
   const pushoverToken = process.env.PUSHOVER_APP_TOKEN;
   const pushoverUser = process.env.PUSHOVER_USER_KEY;
 
   if (!pushoverToken || !pushoverUser) {
-    // Gracefully degrade — log but don't fail
-    console.log('[Agent notify] Pushover not configured. Message:', title, message);
-    return NextResponse.json({ success: true, channel: 'console' });
+    return NextResponse.json({ success: true, channel: 'inbox' });
   }
 
   const body: Record<string, string> = {
@@ -50,5 +59,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Pushover delivery failed' }, { status: 500 });
   }
 
-  return NextResponse.json({ success: true, channel: 'pushover' });
+  return NextResponse.json({ success: true, channel: 'inbox+pushover' });
 }
