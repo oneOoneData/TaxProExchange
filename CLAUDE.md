@@ -96,6 +96,24 @@ Call `POST /api/agent/notify` with `{ title, message, url }` — the route handl
 - **Blog:** Lives at /insights, articles in content/ai/*.md, follow existing article format exactly
 - **Facebook Page ID:** 644452652094418
 
+## Billing & Stripe → DB sync
+
+- Firms subscribe to the "Firm Workspace Subscription" ($30/mo) via Stripe.
+- Stripe is the source of truth. The `firms` table mirrors it via webhook (`app/api/stripe/webhooks/route.ts` → `lib/stripeSync.ts`):
+  subscription_status, stripe_customer_id, stripe_subscription_id,
+  subscription_started_at, subscription_current_period_end, trial_ends_at.
+- subscription_current_period_end MUST be populated from the Stripe subscription on
+  every subscription.* and invoice.payment_succeeded/paid event (unix seconds →
+  timestamptz). A null value for an active sub means the webhook missed an event.
+- Since Stripe API 2025-03-31.basil (we pin 2025-09-30.clover), `current_period_end` lives on
+  subscription **items**, not the subscription, and `invoice.subscription` moved to
+  `invoice.parent.subscription_details.subscription`. Use the helpers in `lib/stripeSync.ts`.
+- Backfill / repair: `node scripts/backfill-stripe-subscriptions.js` (dry run), add `--apply` to write. Idempotent.
+- "Paying" = subscription_status='active' (optionally 'past_due'). Trialing firms are
+  NOT paying — count them separately in any funnel/MRR metric. (Trialing firms still get
+  workspace *access*; this rule is about metrics only.)
+- As of 2026-12-14: 3 paying firms (~$90/mo) + 1 trial (Beacon, ends 2026-12-30).
+
 ## Database access (psql)
 
 The connection string (with password) lives in `.env.local` as `MCP_DATABASE_URL` — never commit it. This repo is public.
