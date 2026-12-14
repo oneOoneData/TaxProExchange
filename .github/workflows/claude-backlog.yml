@@ -46,6 +46,17 @@ jobs:
           node-version: 22
           cache: npm
 
+      - name: Close issues whose loop PR has merged
+        # Merges done by github-actions (auto-merge) don't trigger "Closes #n", so sweep here.
+        run: |
+          gh pr list --state merged --limit 50 --json number,headRefName \
+            --jq '.[] | select(.headRefName | startswith("claude/issue-")) | "\(.number) \(.headRefName | ltrimstr("claude/issue-"))"' |
+          while read -r PRN ISSUE; do
+            if [ "$(gh issue view "$ISSUE" --json state --jq .state 2>/dev/null)" = "OPEN" ]; then
+              gh issue close "$ISSUE" -c "Fixed by #$PRN (merged)." && echo "Closed #$ISSUE (PR #$PRN)"
+            fi
+          done
+
       - name: Pick task
         id: task
         env:
