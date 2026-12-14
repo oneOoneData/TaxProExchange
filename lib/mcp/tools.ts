@@ -27,7 +27,12 @@ async function runSql(sql: string, params: unknown[] = []) {
   return { rowCount: res.rowCount, rows: res.rows };
 }
 
-const PAYING_STATUSES = ['active', 'trialing'];
+// "Paying" for metrics = actually billing. Trialing firms are NOT paying and
+// are reported separately (see CLAUDE.md "Billing & Stripe -> DB sync").
+const PAYING_STATUSES = ['active'];
+// Firms with a live subscription of any kind (paying or trialing) -- used to
+// exclude existing customers from upsell targeting.
+const SUBSCRIBED_STATUSES = ['active', 'trialing'];
 
 // ---------------------------------------------------------------------------
 // registration
@@ -280,7 +285,7 @@ export function registerTaxProTools(server: McpServer) {
     {
       title: 'Conversion funnel',
       description:
-        'High-level counts: total profiles, listed profiles, total firms, paying firms.',
+        'High-level counts: total profiles, listed profiles, total firms, paying firms (subscription_status = active), trialing firms and past_due firms (each reported separately, not included in paying).',
       inputSchema: z.object({}),
     },
     async () => {
@@ -290,7 +295,8 @@ export function registerTaxProTools(server: McpServer) {
            (select count(*) from profiles where is_deleted = false and is_listed) as listed_profiles,
            (select count(*) from firms) as total_firms,
            (select count(*) from firms where subscription_status = any($1)) as paying_firms,
-           (select count(*) from firms where subscription_status = 'trialing') as trialing_firms`,
+           (select count(*) from firms where subscription_status = 'trialing') as trialing_firms,
+           (select count(*) from firms where subscription_status = 'past_due') as past_due_firms`,
         [PAYING_STATUSES]
       );
       return json(rows[0]);
@@ -327,7 +333,7 @@ export function registerTaxProTools(server: McpServer) {
          having count(ja.id) >= $2
           order by application_count desc, last_application_at desc
           limit $3`,
-        [PAYING_STATUSES, min_applications ?? 1, limit ?? 25]
+        [SUBSCRIBED_STATUSES, min_applications ?? 1, limit ?? 25]
       );
       return json({ count: rows.length, targets: rows });
     }
@@ -337,7 +343,8 @@ export function registerTaxProTools(server: McpServer) {
     'list_paying_customers',
     {
       title: 'List paying customers',
-      description: 'Firms with an active or trialing subscription, plus their admins.',
+      description:
+        'Firms with an active or trialing subscription, plus their admins. paying_count counts only active (billing) firms; trialing_count is reported separately.',
       inputSchema: z.object({}),
     },
     async () => {
@@ -359,9 +366,16 @@ export function registerTaxProTools(server: McpServer) {
           where f.subscription_status = any($1)
           group by f.id
           order by f.subscription_started_at desc nulls last`,
-        [PAYING_STATUSES]
+        [SUBSCRIBED_STATUSES]
       );
-      return json({ count: rows.length, customers: rows });
+      const payingCount = rows.filter((r: any) => PAYING_STATUSES.includes(r.subscription_status)).length;
+      const trialingCount = rows.filter((r: any) => r.subscription_status === 'trialing').length;
+      return json({
+        count: rows.length,
+        paying_count: payingCount,
+        trialing_count: trialingCount,
+        customers: rows,
+      });
     }
   );
 
