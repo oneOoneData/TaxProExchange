@@ -1,0 +1,198 @@
+name: Claude autonomy loop
+
+# Picks one task, has Claude implement it, opens a PR, and enables auto-merge unless the
+# change is gated. See "How this repo ships" in CLAUDE.md.
+#
+#  - daily schedule / manual run → first open item in BACKLOG.md without an open PR
+#  - issue labeled `claude`      → that issue (add label `gated` to force Koen's review)
+#
+# Only people with write access can apply labels, so issue text is trusted once Koen
+# (the only collaborator) labels it. Read the issue before labeling it: in a public repo,
+# anyone can file one.
+
+on:
+  schedule:
+    - cron: "0 15 * * *" # daily 15:00 UTC (7am PT)
+  workflow_dispatch:
+  issues:
+    types: [labeled]
+
+concurrency:
+  group: claude-autonomy-loop
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  id-token: write
+
+jobs:
+  run:
+    if: github.event_name != 'issues' || (github.event.label.name == 'claude' && github.event.issue.state == 'open')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Pick task
+        id: task
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_LABELS: ${{ toJSON(github.event.issue.labels.*.name) }}
+        run: |
+          export OPEN_PR_HEADS="$(gh pr list --state open --limit 200 --json headRefName --jq '.[].headRefName')"
+          node .github/scripts/pick-task.js
+
+      - name: Install dependencies
+        if: steps.task.outputs.found == 'true'
+        run: npm ci --no-audit --no-fund
+
+      - name: Prepare branch
+        if: steps.task.outputs.found == 'true'
+        env:
+          BRANCH: ${{ steps.task.outputs.branch }}
+        run: |
+          git config user.name "claude[bot]"
+          git config user.email "claude[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+
+      - name: Claude implements the task
+        if: steps.task.outputs.found == 'true'
+        uses: anthropics/claude-code-action@v1
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          claude_args: >-
+            --max-turns 80
+            --allowedTools "Read,Write,Edit,MultiEdit,Glob,Grep,LS,Bash(npx tsc:*),Bash(npm run lint:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git add:*),Bash(git commit:*),Bash(ls:*)"
+          prompt: |
+            You are the developer for TaxProExchange (this repository). Follow CLAUDE.md,
+            especially "Billing & Stripe → DB sync" and "How this repo ships".
+
+            Your task is in `.claude-task.md` at the repo root. Read it first.
+
+            Rules for this run:
+            - You are already on branch `${{ steps.task.outputs.branch }}`. Implement the task here.
+            - Commit your work with descriptive messages ending in
+              `Co-Authored-By: Claude <noreply@anthropic.com>`. Do NOT push and do NOT open a PR:
+              the workflow does that after you finish.
+            - Keep the change focused on the task. No unrelated refactors.
+            - Check types with `npx tsc --noEmit -p tsconfig.json`. The repo has pre-existing errors, so
+              only errors in files you touched matter, and fix those.
+            - You have no database, Stripe or production credentials here. If the task needs a
+              migration, backfill or data fix, write the SQL/script in the PR and say in the PR
+              body exactly what must be run after merge.
+            - For a BACKLOG.md task, move the item to "## Done" as `.claude-task.md` describes.
+            - Finally, write the PR description (what changed, why, how you verified it, any
+              post-merge steps) to `.claude-pr-body.md` at the repo root. Do not commit it, or
+              `.claude-task.md`.
+            - If the task is unclear or unsafe, make no code changes and explain why in
+              `.claude-pr-body.md`.
+
+      - name: Open PR
+        id: pr
+        if: steps.task.outputs.found == 'true'
+        env:
+          BRANCH: ${{ steps.task.outputs.branch }}
+          KIND: ${{ steps.task.outputs.kind }}
+          TITLE: ${{ steps.task.outputs.title }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          BODY_FILE="$RUNNER_TEMP/pr-body.md"
+          if [ -f .claude-pr-body.md ]; then cp .claude-pr-body.md "$BODY_FILE"; else echo "(Claude left no PR description.)" > "$BODY_FILE"; fi
+          rm -f .claude-pr-body.md .claude-task.md
+
+          # Make sure we're on the task branch even if Claude switched, and commit any leftovers.
+          git checkout -B "$BRANCH"
+          git add -A
+          git diff --cached --quiet || git commit -m "$TITLE" -m "Co-Authored-By: Claude <noreply@anthropic.com>"
+
+          if [ "$(git rev-list --count origin/main..HEAD)" = "0" ]; then
+            echo "Claude made no changes."
+            if [ "$KIND" = "issue" ]; then
+              gh issue comment "$ISSUE_NUMBER" --body-file "$BODY_FILE"
+            fi
+            echo "url=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          {
+            echo
+            if [ "$KIND" = "issue" ]; then echo "Closes #$ISSUE_NUMBER"; fi
+            echo
+            echo "---"
+            echo "Opened automatically by the Claude autonomy loop ([run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}))."
+            echo
+            echo "🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+          } >> "$BODY_FILE"
+
+          git push --force -u origin "$BRANCH"
+          URL="$(gh pr create --base main --head "$BRANCH" --title "$TITLE" --body-file "$BODY_FILE")"
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "Opened $URL"
+
+      - name: Auto-merge or hold for review
+        id: gate
+        if: steps.pr.outputs.url != ''
+        env:
+          URL: ${{ steps.pr.outputs.url }}
+          GATE: ${{ steps.task.outputs.gate }}
+        run: |
+          set -euo pipefail
+          GATED_FILES="$(node .github/scripts/gated-paths.js origin/main)"
+          if [ "$GATE" = "review" ] || [ -n "$GATED_FILES" ]; then
+            gh label create needs-review --color D93F0B --description "Waiting for Koen" 2>/dev/null || true
+            gh pr edit "$URL" --add-label needs-review
+            {
+              echo "🔒 **Held for Koen's review.**"
+              if [ "$GATE" = "review" ]; then echo "- The task is flagged \`gate: review\`."; fi
+              if [ -n "$GATED_FILES" ]; then
+                echo "- It touches gated paths (billing, auth, secrets/env, DB or CI):"
+                echo "$GATED_FILES" | sed 's/^/  - `/; s/$/`/'
+              fi
+            } > "$RUNNER_TEMP/gate.md"
+            gh pr comment "$URL" --body-file "$RUNNER_TEMP/gate.md"
+            echo "status=held for review" >> "$GITHUB_OUTPUT"
+          else
+            gh pr merge "$URL" --auto --squash
+            echo "status=auto-merge enabled" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Notify Koen
+        if: always() && steps.task.outputs.found == 'true'
+        env:
+          AGENT_SECRET: ${{ secrets.AGENT_SECRET }}
+          TITLE: ${{ steps.task.outputs.title }}
+          URL: ${{ steps.pr.outputs.url }}
+          STATUS: ${{ steps.gate.outputs.status }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          [ -n "$AGENT_SECRET" ] || { echo "AGENT_SECRET not set; skipping notification."; exit 0; }
+          RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          if [ "$JOB_STATUS" != "success" ]; then
+            MSG="Autonomy loop FAILED on: $TITLE"; LINK="$RUN_URL"
+          elif [ -n "$URL" ]; then
+            MSG="$TITLE: PR opened, ${STATUS:-status unknown}."; LINK="$URL"
+          else
+            MSG="$TITLE: no code changes (see run)."; LINK="$RUN_URL"
+          fi
+          jq -n --arg t "TaxProExchange Agent" --arg m "$MSG" --arg u "$LINK" '{title:$t,message:$m,url:$u}' \
+            | curl -fsS -X POST https://www.taxproexchange.com/api/agent/notify \
+                -H "content-type: application/json" -H "x-agent-secret: $AGENT_SECRET" --data @- \
+            || echo "Notification failed (non-fatal)."

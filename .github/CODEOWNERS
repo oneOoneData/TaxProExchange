@@ -1,0 +1,53 @@
+# Paths that ALWAYS need Koen's review before merge.
+# Branch protection on `main` has "Require review from Code Owners" on, so a PR touching any
+# path below cannot merge (or auto-merge) until @oneOoneData approves it. Every other change
+# (UI, copy, metrics, contained fixes) can auto-merge once the Vercel check passes.
+# .github/scripts/gated-paths.js reads this file too, so keep patterns simple
+# (exact paths, dir/ prefixes, and * globs).
+
+# --- CI, repo config, agent instructions ---
+/.github/                                   @oneOoneData
+/CLAUDE.md                                  @oneOoneData
+
+# --- Blog articles (CLAUDE.md: blog posts need PR approval before publishing) ---
+/content/                                   @oneOoneData
+
+# --- Billing / Stripe ---
+/app/api/stripe/                            @oneOoneData
+/lib/stripe.ts                              @oneOoneData
+/lib/stripeSync.ts                          @oneOoneData
+/scripts/backfill-stripe-subscriptions.js   @oneOoneData
+/app/api/firms/                             @oneOoneData
+/app/(onboarding)/firm/                     @oneOoneData
+
+# --- Auth / access control ---
+/middleware.ts                              @oneOoneData
+/lib/authz.ts                               @oneOoneData
+/lib/adminAuth.ts                           @oneOoneData
+/app/api/auth/                              @oneOoneData
+/app/sign-in/                               @oneOoneData
+/app/sign-up/                               @oneOoneData
+/app/auth-callback/                         @oneOoneData
+/app/api/webhooks/                          @oneOoneData
+/app/api/admin/                             @oneOoneData
+/app/admin/                                 @oneOoneData
+/app/api/agent/                             @oneOoneData
+/app/api/cron/                              @oneOoneData
+/app/api/mcp/                               @oneOoneData
+/app/api/public-mcp/                        @oneOoneData
+/lib/mcp/                                   @oneOoneData
+/lib/publicMcp/                             @oneOoneData
+
+# --- Secrets / env / deploy config / dependencies ---
+/.env*                                      @oneOoneData
+/vercel.json                                @oneOoneData
+/next.config*.js                            @oneOoneData
+/package.json                               @oneOoneData
+/package-lock.json                          @oneOoneData
+
+# --- Database / migrations ---
+/supabase/                                  @oneOoneData
+/database/                                  @oneOoneData
+/lib/db/                                    @oneOoneData
+/lib/supabase/                              @oneOoneData
+/lib/supabaseService.ts                     @oneOoneData
