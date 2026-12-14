@@ -6,7 +6,7 @@ import { FEATURE_PUBLIC_MCP } from '@/lib/flags';
 
 export default function Footer() {
   const { user, isLoaded } = useUser();
-  const [currentYear, setCurrentYear] = useState(2024);
+  const [currentYear, setCurrentYear] = useState(2026);
 
   // Set current year after hydration to avoid SSR mismatch
   useEffect(() => {
