@@ -26,7 +26,7 @@ TaxDome's switch to per-client pricing has a lot of solo and small offices prici
 
 Since that piece ran, a newer tool has come across my desk: **TaxLoft**. It's early, and it isn't a like-for-like TaxDome replacement. It does take a very different approach to pricing, so it's worth a look.
 
-**Disclosure:** TaxLoft's founder reached out to me after reading the alternatives article and sent product materials and a demo account. This isn't a paid placement. What follows is based on TaxLoft's published materials and screenshots, not a season of real use. Treat it as a first look, not a review.
+**Disclosure:** TaxLoft reached out to me after reading the alternatives article and sent product materials and a demo account. This isn't a paid placement. What follows is based on TaxLoft's published materials and screenshots, not a season of real use. Treat it as a first look, not a review.
 
 **Quick answer:**
 
@@ -134,4 +134,4 @@ TaxLoft isn't trying to be TaxDome. It's a focused CRM for the work around the r
 
 It's also brand new, so the usual advice for young software applies. Trial it with a handful of real clients before you move your whole practice, and export your data no matter which tool you choose.
 
-I'll update this piece once I've spent more time in the product.
+I'll update this piece once I've spent more time in the product. If you want to see it for yourself, you can [explore TaxLoft's features](https://taxloft.io/features/) or request a demo through [taxloft.io](https://taxloft.io/).
