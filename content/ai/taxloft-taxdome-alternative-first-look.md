@@ -43,7 +43,7 @@ TaxLoft prices the other way around. The cost stays the same whether you serve 5
 
 | Plan | Monthly | Annual | Users |
 |---|---|---|---|
-| Standard | $69 | $690 | 1–10 |
+| Office | $69 | $690 | 1–10 |
 | Unlimited | $89 | $890 | Unlimited |
 
 The optional extras are small. Texting and calling cost $15/month through your own phone provider. A custom web address for your client pages is $50, paid once. You can cancel any time.
@@ -112,7 +112,7 @@ The recurring-work gap means TaxLoft is aimed at **tax-season workflows**. Firms
 | Pricing model | Flat per firm | Per active client | Per staff seat | Per user + credits |
 | Solo cost / year | $690 | $1,500 (≤150 clients) | $500 (first-year intro) | ~$888 |
 | Unlimited clients | Yes | No | Yes | Yes |
-| Client portal | Yes, firm-branded | Yes, plus mobile app | Yes | Yes |
+| Client portal | Yes, firm-branded, installs from the browser | Yes, plus mobile app | Yes | Yes |
 | Form 8879 signing | No | Yes | Yes, with KBA | Yes, KBA via credits |
 | Payment processing | Your own Stripe | TaxDome Pay | Your choice | Canopy |
 
@@ -127,6 +127,18 @@ TaxLoft is new, so there's little peer feedback yet. If you're considering it, a
 3. **How accurate is the W-2/1099 scanning** on messy phone photos, and what happens with forms it can't read?
 4. **Which tax software does Prep view work best with?** Test it against your own program before busy season.
 5. **What's the support model in March?** Find out who answers, and how fast, when you're 60 returns deep.
+
+### What TaxLoft says
+
+I put these questions to TaxLoft. Here's how they answered:
+
+- **Price:** There's no long-term contract. You can pay monthly or yearly and cancel any time. TaxLoft says its current prices aren't introductory rates.
+- **Moving in:** You can import client lists and notes from a spreadsheet (CSV). Documents and invoice history don't import automatically yet.
+- **Scanning:** The preparer reviews every scanned value before using it. Clear photos work best, and you can type in anything the scanner can't read.
+- **Prep view:** It works beside any tax software, because you copy from TaxLoft and paste into your program. There's nothing to install or connect.
+- **Support:** Urgent problems, like an office that can't sign in, get a same-day reply any day of the week. Everything else gets a reply within 1–2 business days, including during tax season. There are also step-by-step guides and videos, a support form and a toll-free line.
+
+The gap to note is migration. Coming from TaxDome, you'd bring your client list over but move documents and invoice history by hand, or keep them in an export.
 
 ## The Bottom Line
 
