@@ -134,4 +134,8 @@ TaxLoft isn't trying to be TaxDome. It's a focused CRM for the work around the r
 
 It's also brand new, so the usual advice for young software applies. Trial it with a handful of real clients before you move your whole practice, and export your data no matter which tool you choose.
 
-I'll update this piece once I've spent more time in the product. If you want to see it for yourself, you can [explore TaxLoft's features](https://taxloft.io/features/) or request a demo through [taxloft.io](https://taxloft.io/).
+I'll update this piece once I've spent more time in the product.
+
+## Request a Demo
+
+Want to see TaxLoft for yourself? **[Request a demo](mailto:admin@taxloft.io?subject=TaxLoft%20demo%20request)** from the TaxLoft team, or visit [taxloft.io](https://taxloft.io) to watch the video tour and see pricing first.
