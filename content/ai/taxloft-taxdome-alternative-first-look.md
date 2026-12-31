@@ -20,6 +20,8 @@ keywords:
   - tax CRM for small firms
   - client portal for tax preparers
 slug: /insights/taxloft-taxdome-alternative-first-look
+previewImage: /images/taxloft-taxdome-alternative-first-look.jpg
+imageCaption: "TaxLoft charges one flat price no matter how many clients you serve; TaxDome now charges per active client."
 ---
 
 TaxDome's switch to per-client pricing has a lot of solo and small offices pricing out their options before their first renewal on or after January 1, 2027. I covered the math and the established alternatives in [TaxDome Price Increase 2026: Why Small Firms Could Pay 2x (or More)](/insights/taxdome-price-increase-alternatives-2026).
